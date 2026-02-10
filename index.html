@@ -45,6 +45,37 @@
   }
   .press-start:hover { color: #fff; text-shadow: 0 0 20px #0f0; }
 
+  #difficulty-screen {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #000;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px;
+  }
+  #difficulty-screen h2 {
+    font-size: clamp(12px, 2.5vw, 22px);
+    color: #0f0; text-shadow: 0 0 1px #0f0;
+    text-align: center; margin-bottom: 10px;
+  }
+  .diff-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(10px, 1.6vw, 14px);
+    color: #0f0; background: none;
+    border: 2px solid #0f0; padding: 14px 28px;
+    cursor: pointer; width: 280px; text-align: center;
+    transition: all 0.15s;
+  }
+  .diff-btn:hover {
+    color: #fff; background: #0f0;
+    box-shadow: 0 0 20px #0f0, 0 0 40px #0f0;
+  }
+  .diff-btn .diff-label { display: block; margin-bottom: 6px; }
+  .diff-btn .diff-desc {
+    display: block; font-size: clamp(7px, 1vw, 9px);
+    color: #0a0;
+  }
+  .diff-btn:hover .diff-desc { color: #000; }
+
   @keyframes blink { 50% { opacity: 0; } }
   @keyframes glitch {
     0%, 100% { transform: translate(0); }
@@ -141,7 +172,24 @@
   <h1>HOW WELL DO YOU<br>KNOW NYC?</h1>
   <div class="subtitle">BOROUGHS & NEIGHBORHOODS!</div>
   <div style="font-size: 40px; margin: 10px 0;">&#x1f5fd;&#x1f3d9;&#xfe0f;&#x1f695;</div>
-  <button class="press-start" onclick="startGame()">&#9654; PRESS START</button>
+  <button class="press-start" onclick="showDifficulty()">&#9654; PRESS START</button>
+  <div style="font-size:9px; color:#080; margin-top:20px;">10 ROUNDS &bull; CLICK THE MAP</div>
+</div>
+
+<div id="difficulty-screen">
+  <h2>SELECT DIFFICULTY</h2>
+  <button class="diff-btn" onclick="chooseDifficulty('tourist')">
+    <span class="diff-label">TOURIST</span>
+    <span class="diff-desc">Just visiting</span>
+  </button>
+  <button class="diff-btn" onclick="chooseDifficulty('transplant')">
+    <span class="diff-label">TRANSPLANT</span>
+    <span class="diff-desc">Getting to know the city</span>
+  </button>
+  <button class="diff-btn" onclick="chooseDifficulty('local')">
+    <span class="diff-label">LOCAL</span>
+    <span class="diff-desc">Born &amp; raised</span>
+  </button>
   <div style="font-size:9px; color:#080; margin-top:20px;">10 ROUNDS &bull; CLICK THE MAP</div>
 </div>
 
@@ -178,25 +226,62 @@
     "Staten Island": {"type":"MultiPolygon","coordinates":[[[[-74.1595,40.6414],[-74.1574,40.6433],[-74.1615,40.6443],[-74.1595,40.6414]]],[[[-74.0822,40.6483],[-74.1097,40.6455],[-74.1173,40.6416],[-74.1264,40.6413],[-74.127,40.6393],[-74.1344,40.6419],[-74.1486,40.6374],[-74.1514,40.6394],[-74.1528,40.6371],[-74.1547,40.6392],[-74.1557,40.6375],[-74.1623,40.6388],[-74.1661,40.6424],[-74.173,40.6405],[-74.1713,40.6429],[-74.1744,40.6451],[-74.1796,40.6419],[-74.18,40.6453],[-74.1946,40.6374],[-74.2008,40.6303],[-74.2028,40.6083],[-74.1975,40.5968],[-74.2046,40.5893],[-74.212,40.5584],[-74.2186,40.5547],[-74.2307,40.5556],[-74.248,40.5431],[-74.242,40.5343],[-74.244,40.5249],[-74.2398,40.5201],[-74.2506,40.5161],[-74.2555,40.5078],[-74.2492,40.4966],[-74.2176,40.5033],[-74.2076,40.5118],[-74.1994,40.513],[-74.1952,40.51],[-74.1848,40.5193],[-74.1776,40.5192],[-74.1413,40.5371],[-74.1423,40.5423],[-74.1329,40.5468],[-74.1274,40.5419],[-74.134,40.5356],[-74.1404,40.5352],[-74.1369,40.5293],[-74.1225,40.5448],[-74.1128,40.5479],[-74.1073,40.5541],[-74.1048,40.553],[-74.091,40.5667],[-74.0734,40.5783],[-74.0522,40.5998],[-74.0538,40.6059],[-74.0723,40.6246],[-74.0729,40.63],[-74.068,40.6288],[-74.073,40.6303],[-74.0717,40.645],[-74.0822,40.6483]]]]}
   };
 
-  // Build game pool: all neighborhoods + Bronx + Staten Island
-  const GAME_POOL = [];
-  for (const [borough, hoods] of Object.entries(NEIGHBORHOOD_DATA)) {
-    for (const h of hoods) {
-      GAME_POOL.push({
-        name: h.name,
-        borough: borough,
-        type: "neighborhood",
-        geometry: { type: h.type, coordinates: h.coordinates }
-      });
+  const TOURIST_HOODS = new Set([
+    'Battery Park City', 'Chelsea', 'Chinatown', 'Civic Center', 'East Village',
+    'Financial District', 'Flatiron District', 'Gramercy', 'Greenwich Village',
+    "Hell's Kitchen", 'Kips Bay', 'Little Italy', 'Lower East Side', 'Midtown',
+    'Murray Hill', 'NoHo', 'Nolita', 'SoHo', 'Stuyvesant Town',
+    'Theater District', 'Tribeca', 'Two Bridges', 'West Village'
+  ]);
+
+  const TRANSPLANT_HOODS = new Set([
+    // All Manhattan
+    'Battery Park City', 'Chelsea', 'Chinatown', 'Civic Center', 'East Harlem',
+    'East Village', 'Financial District', 'Flatiron District', 'Gramercy',
+    'Greenwich Village', 'Harlem', "Hell's Kitchen", 'Inwood', 'Kips Bay',
+    'Little Italy', 'Lower East Side', 'Marble Hill', 'Midtown',
+    'Morningside Heights', 'Murray Hill', 'NoHo', 'Nolita', 'SoHo',
+    'Stuyvesant Town', 'Theater District', 'Tribeca', 'Two Bridges',
+    'Upper East Side', 'Upper West Side', 'Washington Heights', 'West Village',
+    // Brooklyn
+    'Flatbush', 'Bedford-Stuyvesant', 'Crown Heights', 'Borough Park',
+    'Bushwick', 'East New York', 'Sunset Park', 'Williamsburg',
+    // Queens
+    'Jamaica', 'Flushing', 'Astoria', 'Jackson Heights', 'Elmhurst',
+    'Corona', 'Ridgewood'
+  ]);
+
+  let currentDifficulty = 'local';
+  let activePool = [];
+
+  function buildGamePool(difficulty) {
+    const pool = [];
+    const hoodFilter = difficulty === 'tourist' ? TOURIST_HOODS
+                     : difficulty === 'transplant' ? TRANSPLANT_HOODS
+                     : null;
+    for (const [borough, hoods] of Object.entries(NEIGHBORHOOD_DATA)) {
+      for (const h of hoods) {
+        if (!hoodFilter || hoodFilter.has(h.name)) {
+          pool.push({
+            name: h.name,
+            borough: borough,
+            type: "neighborhood",
+            geometry: { type: h.type, coordinates: h.coordinates }
+          });
+        }
+      }
     }
-  }
-  for (const [borough, geom] of Object.entries(BOROUGH_DATA)) {
-    GAME_POOL.push({
-      name: borough,
-      borough: borough,
-      type: "borough",
-      geometry: geom
-    });
+    if (difficulty === 'local') {
+      for (const [borough, geom] of Object.entries(BOROUGH_DATA)) {
+        pool.push({
+          name: borough,
+          borough: borough,
+          type: "borough",
+          geometry: geom
+        });
+      }
+    }
+    return pool;
   }
 
   // Borough zoom targets
@@ -282,9 +367,13 @@
     fillColor: '#2ecc40', fillOpacity: 0.55,
     color: '#0f0', weight: 4, dashArray: ''
   };
+  const disabledStyle = {
+    fillColor: '#333', fillOpacity: 0.3,
+    color: '#555', weight: 1, dashArray: ''
+  };
 
   function buildRoundQueue() {
-    const shuffled = [...GAME_POOL];
+    const shuffled = [...activePool];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
@@ -321,11 +410,37 @@
     group.eachLayer(function(sublayer) {
       layersByName[name].push(sublayer);
     });
+    return group;
+  }
+
+  function addDisabledLayer(name, geometry) {
+    const feature = {
+      type: "Feature",
+      properties: { name: name },
+      geometry: geometry
+    };
+    const group = L.geoJSON(feature, {
+      style: disabledStyle,
+      interactive: false
+    }).addTo(map);
+    activeLayerGroups.push(group);
+  }
+
+  function showDifficulty() {
+    document.getElementById('title-screen').style.display = 'none';
+    document.getElementById('difficulty-screen').style.display = 'flex';
+  }
+
+  function chooseDifficulty(diff) {
+    currentDifficulty = diff;
+    activePool = buildGamePool(diff);
+    document.getElementById('difficulty-screen').style.display = 'none';
+    startGame();
   }
 
   function startGame() {
     playStart();
-    document.getElementById('title-screen').style.display = 'none';
+    document.getElementById('difficulty-screen').style.display = 'none';
     document.getElementById('game-screen').style.display = 'flex';
 
     map = L.map('map', {
@@ -368,11 +483,22 @@
         '&#x1F449; FIND THIS NEIGHBORHOOD IN ' + borough.toUpperCase() + ':';
       document.getElementById('target-name').textContent = currentTarget.name.toUpperCase();
 
+      const poolNames = new Set(activePool.map(function(p) { return p.name; }));
+      const activeBounds = L.latLngBounds();
       hoods.forEach(function(h) {
-        addClickableLayer(h.name, { type: h.type, coordinates: h.coordinates });
+        if (poolNames.has(h.name)) {
+          const lyr = addClickableLayer(h.name, { type: h.type, coordinates: h.coordinates });
+          activeBounds.extend(lyr.getBounds());
+        } else {
+          addDisabledLayer(h.name, { type: h.type, coordinates: h.coordinates });
+        }
       });
 
-      map.flyTo(zoomInfo.center, zoomInfo.zoom, { duration: 0.5 });
+      if (activeBounds.isValid()) {
+        map.flyToBounds(activeBounds, { duration: 0.5, padding: [30, 30] });
+      } else {
+        map.flyTo(zoomInfo.center, zoomInfo.zoom, { duration: 0.5 });
+      }
 
     } else {
       // Borough round (Bronx or Staten Island): show all 5 borough outlines
@@ -463,6 +589,7 @@
 
   function resetGame() {
     document.getElementById('end-screen').style.display = 'none';
+    document.getElementById('difficulty-screen').style.display = 'none';
     document.getElementById('title-screen').style.display = 'flex';
     if (map) { map.remove(); map = null; }
     activeLayerGroups = [];
