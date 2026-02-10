@@ -88,16 +88,18 @@
   #map-container { flex: 1; position: relative; min-height: 0; }
   #map { width: 100%; height: 100%; }
 
-  #feedback {
-    position: fixed; top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    display: none; z-index: 5000; pointer-events: none;
-    font-size: clamp(12px, 2.5vw, 22px);
-    text-align: center; line-height: 1.8;
-    padding: 24px 36px; border: 3px solid; background: #000;
+  #prompt-bar.feedback-correct {
+    background: #001a00; border-bottom-color: #0f0;
   }
-  #feedback.correct { border-color: #0f0; color: #0f0; text-shadow: 0 0 10px #0f0; }
-  #feedback.wrong { border-color: #f33; color: #f33; text-shadow: 0 0 10px #f00; }
+  #prompt-bar.feedback-correct #prompt-text { color: #0f0; }
+  #prompt-bar.feedback-correct #target-name { color: #0f0; text-shadow: 0 0 10px #0f0, 0 0 20px #0f0; }
+
+  #prompt-bar.feedback-wrong {
+    background: #1a0000; border-bottom-color: #f33;
+  }
+  #prompt-bar.feedback-wrong #prompt-text { color: #f33; }
+  #prompt-bar.feedback-wrong #target-name { color: #f33; text-shadow: 0 0 10px #f00, 0 0 20px #f00; }
+
 
   #end-screen {
     position: fixed; inset: 0; z-index: 9999; background: #000;
@@ -157,7 +159,6 @@
   </div>
 </div>
 
-<div id="feedback"></div>
 
 <div id="end-screen">
   <h2>GAME OVER</h2>
@@ -278,8 +279,8 @@
     color: '#f33', weight: 4, dashArray: ''
   };
   const revealCorrectStyle = {
-    fillColor: '#ffdc00', fillOpacity: 0.55,
-    color: '#ff0', weight: 4, dashArray: ''
+    fillColor: '#2ecc40', fillOpacity: 0.55,
+    color: '#0f0', weight: 4, dashArray: ''
   };
 
   function buildRoundQueue() {
@@ -402,44 +403,43 @@
     if (waiting) return;
     waiting = true;
 
-    const fb = document.getElementById('feedback');
+    const promptBar = document.getElementById('prompt-bar');
+    const promptText = document.getElementById('prompt-text');
+    const targetName = document.getElementById('target-name');
     const isCorrect = clickedName === currentTarget.name;
 
     if (isCorrect) {
       score++;
       playDing();
-      // Highlight all sublayers for this name (usually just 1)
       if (layersByName[clickedName]) {
         layersByName[clickedName].forEach(function(lyr) {
           lyr.setStyle(correctStyle);
           lyr.bringToFront();
         });
       }
-      fb.className = 'correct';
-      fb.innerHTML = '&#10004; CORRECT!<br>' + clickedName;
+      promptBar.className = 'feedback-correct';
+      promptText.innerHTML = '&#10004; CORRECT!';
+      targetName.textContent = clickedName.toUpperCase();
     } else {
       playBuzz();
-      // Highlight clicked (wrong) polygon
       clickedLayer.setStyle(wrongStyle);
       clickedLayer.bringToFront();
 
-      // Highlight correct answer and bring to front
       if (layersByName[currentTarget.name]) {
         layersByName[currentTarget.name].forEach(function(lyr) {
           lyr.setStyle(revealCorrectStyle);
           lyr.bringToFront();
         });
       }
-      fb.className = 'wrong';
-      fb.innerHTML = '&#10008; WRONG!<br>That was ' + clickedName +
-        '<br>&#x1F449; ' + currentTarget.name + ' is highlighted';
+      promptBar.className = 'feedback-wrong';
+      promptText.innerHTML = '&#10008; WRONG! That was ' + clickedName;
+      targetName.textContent = currentTarget.name.toUpperCase();
     }
 
-    fb.style.display = 'block';
     document.getElementById('score-val').textContent = score;
 
     setTimeout(function() {
-      fb.style.display = 'none';
+      promptBar.className = '';
       nextRound();
     }, 1800);
   }
